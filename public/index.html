@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roman Image Explorer</title>
+  <meta name="description" content="Browse, zoom, filter and analyse the latest images from NASA's Nancy Grace Roman Space Telescope.">
+  <meta name="theme-color" content="#07090d">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <a class="skip" href="#grid">Skip to images</a>
+
+  <!-- ===================================================== Gallery -->
+  <div id="gallery">
+    <header class="top">
+      <a class="brand" href="#/" aria-label="Roman Image Explorer, home">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="16" cy="16" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M16 1v8M16 23v8M1 16h8M23 16h8" stroke="currentColor" stroke-width="1.5"/></svg>
+        <span><b>Roman</b> Image Explorer</span>
+      </a>
+      <div class="sync" id="sync">
+        <span class="dot" id="syncDot" aria-hidden="true"></span>
+        <span id="syncText" role="status">Contacting server…</span>
+        <button class="btn small" id="syncBtn" type="button" title="Ask NASA for new images now">Check NASA now</button>
+      </div>
+    </header>
+
+    <section class="hero" id="hero" aria-labelledby="heroTitle">
+      <div class="hero-img" id="heroImg" aria-hidden="true"></div>
+      <div class="hero-body">
+        <p class="eyebrow">Nancy Grace Roman Space Telescope</p>
+        <h1 id="heroTitle">Roman's images, ready to inspect.</h1>
+        <p class="lede" id="heroLede">This site checks NASA for new Roman images, keeps a local copy, and lets you zoom into them, re-stretch them and measure what is in them.</p>
+        <div class="hero-actions">
+          <a class="btn primary" id="heroOpen" href="#/" hidden>Open the latest observation</a>
+          <span class="hero-note" id="heroNote"></span>
+        </div>
+      </div>
+      <dl class="facts" aria-label="Telescope facts">
+        <div><dt>Primary mirror</dt><dd>2.4 m</dd></div>
+        <div><dt>Wide Field Instrument</dt><dd>300 MP <small>18 detectors</small></dd></div>
+        <div><dt>Field of view</dt><dd>0.28 deg² <small>over 100 × Hubble's</small></dd></div>
+        <div><dt>Wavelengths</dt><dd>0.48 – 2.3 µm</dd></div>
+        <div><dt>Location</dt><dd>Sun–Earth L2</dd></div>
+      </dl>
+    </section>
+
+    <div class="notice" id="notice" hidden role="status"></div>
+
+    <nav class="controls" aria-label="Filter images">
+      <div class="tabs" id="tabs" role="tablist" aria-label="Collection"></div>
+      <div class="control-row">
+        <div class="chips" id="chips" aria-label="Target"></div>
+        <div class="control-right">
+          <label class="search">
+            <span class="sr">Search images</span>
+            <input id="q" type="search" placeholder="Search titles and captions" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="select">
+            <span class="sr">Sort order</span>
+            <select id="sort">
+              <option value="new">Newest first</option>
+              <option value="old">Oldest first</option>
+              <option value="big">Highest resolution</option>
+              <option value="az">Title A–Z</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <p class="tab-help" id="tabHelp"></p>
+    </nav>
+
+    <main>
+      <p class="count" id="count" aria-live="polite"></p>
+      <div class="grid" id="grid"></div>
+      <div class="more"><button class="btn" id="moreBtn" type="button" hidden>Show more</button></div>
+    </main>
+
+    <footer class="foot">
+      <p>Imagery and captions courtesy of NASA, read from <a href="https://science.nasa.gov/mission/roman-space-telescope/" rel="noopener">science.nasa.gov</a> and <a href="https://images.nasa.gov/" rel="noopener">images.nasa.gov</a>. This is an independent viewer and is not affiliated with or endorsed by NASA.</p>
+      <p>Released images are processed colour composites. For calibrated science data use the <a href="https://archive.stsci.edu/missions-and-data/roman" rel="noopener">Roman archive at MAST</a>.</p>
+    </footer>
+  </div>
+
+  <!-- ===================================================== Viewer -->
+  <div id="viewer" hidden>
+    <header class="vbar">
+      <a class="btn icon" id="vBack" href="#/" title="Back to all images (Esc)" aria-label="Back to all images">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <div class="vtitle">
+        <h1 id="vTitle">&nbsp;</h1>
+        <p id="vSub">&nbsp;</p>
+      </div>
+      <div class="vgroup" role="group" aria-label="Previous and next image">
+        <button class="btn icon" id="vPrev" type="button" title="Previous image ([)" aria-label="Previous image"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5 7 10l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <span class="vpos" id="vPos"></span>
+        <button class="btn icon" id="vNext" type="button" title="Next image (])" aria-label="Next image"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <button class="btn small" id="vPanelBtn" type="button" aria-pressed="true" title="Show or hide the side panel (P)">Panel</button>
+    </header>
+
+    <div class="vmain">
+      <div class="stage-wrap">
+        <div class="toolbar" role="toolbar" aria-label="Image tools">
+          <div class="seg" role="group" aria-label="Pointer tool">
+            <button type="button" data-tool="pan" aria-pressed="true" title="Drag to move the image (V)">Move</button>
+            <button type="button" data-tool="region" aria-pressed="false" title="Drag a rectangle to measure it (R)">Region</button>
+            <button type="button" data-tool="profile" aria-pressed="false" title="Drag a line to plot brightness along it (L)">Profile</button>
+          </div>
+          <div class="seg" role="group" aria-label="Zoom">
+            <button type="button" id="zOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
+            <button type="button" id="zVal" class="mono wide" title="Zoom level. Click for 100 % (1)">100%</button>
+            <button type="button" id="zIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+            <button type="button" id="zFit" title="Fit the image to the window (0)">Fit</button>
+          </div>
+          <label class="select compact" title="How many pixels are loaded. Higher levels take longer to download.">
+            <span class="sr">Resolution</span>
+            <select id="level"></select>
+          </label>
+          <button type="button" class="btn small toggle" id="compareBtn" aria-pressed="false" title="Split the view: adjusted on the left, original on the right (C)">Compare</button>
+          <span class="grow"></span>
+          <button type="button" class="btn small" id="exportBtn" title="Save the current view as a PNG, with your adjustments (S)">Save view</button>
+          <button type="button" class="btn small" id="fullBtn" title="Full screen (F)">Full screen</button>
+          <button type="button" class="btn small" id="helpBtn" aria-expanded="false" aria-controls="help" title="Keyboard shortcuts (?)">?</button>
+        </div>
+
+        <div class="stage" id="stage" tabindex="0" aria-label="Image. Drag to move, scroll to zoom, arrow keys to pan.">
+          <canvas id="gl"></canvas>
+          <canvas id="overlay"></canvas>
+          <div class="loader" id="loader" hidden>
+            <div class="loader-box">
+              <p id="loaderText">Loading…</p>
+              <div class="bar"><i id="loaderBar"></i></div>
+            </div>
+          </div>
+          <div class="stage-error" id="stageError" hidden>
+            <p id="stageErrorText"></p>
+            <button class="btn" id="retryBtn" type="button">Try again</button>
+          </div>
+          <button class="minimap" id="minimap" type="button" aria-label="Overview. Click to move the view." hidden>
+            <img id="miniImg" alt="">
+            <i id="miniRect"></i>
+          </button>
+          <div class="help" id="help" hidden>
+            <h2>Shortcuts</h2>
+            <dl>
+              <div><dt>Scroll / pinch</dt><dd>Zoom at the pointer</dd></div>
+              <div><dt>Drag</dt><dd>Move (hold Space in other tools)</dd></div>
+              <div><dt>Double-click</dt><dd>Zoom in</dd></div>
+              <div><dt>+ − 0 1</dt><dd>Zoom in, out, fit, 100 %</dd></div>
+              <div><dt>Arrow keys</dt><dd>Pan</dd></div>
+              <div><dt>V R L</dt><dd>Move, Region, Profile tool</dd></div>
+              <div><dt>C</dt><dd>Compare with the original</dd></div>
+              <div><dt>X</dt><dd>Reset all adjustments</dd></div>
+              <div><dt>[ ]</dt><dd>Previous, next image</dd></div>
+              <div><dt>S F P</dt><dd>Save view, full screen, panel</dd></div>
+              <div><dt>Esc</dt><dd>Back to all images</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="readout mono" id="readout" aria-live="off">
+          <span id="roPos">x —  y —</span>
+          <span id="roVal">R —  G —  B —  L —</span>
+          <span class="grow"></span>
+          <span id="roRes" title="Pixels loaded for display and analysis"></span>
+          <span id="roZoom"></span>
+        </div>
+      </div>
+
+      <aside class="panel" id="panel" aria-label="Image details and tools">
+        <div class="ptabs" role="tablist">
+          <button role="tab" type="button" id="tab-info" aria-controls="pane-info" aria-selected="true">Details</button>
+          <button role="tab" type="button" id="tab-adjust" aria-controls="pane-adjust" aria-selected="false">Adjust</button>
+          <button role="tab" type="button" id="tab-analyse" aria-controls="pane-analyse" aria-selected="false">Analyse</button>
+        </div>
+
+        <!-- Details -->
+        <section class="pane" id="pane-info" role="tabpanel" aria-labelledby="tab-info">
+          <p class="tag" id="iTag"></p>
+          <h2 id="iTitle"></h2>
+          <p class="caption" id="iCaption"></p>
+          <dl class="kv" id="iFacts"></dl>
+          <div class="links">
+            <a class="btn small" id="iNasa" target="_blank" rel="noopener">View on NASA's site</a>
+            <a class="btn small" id="iDownload">Download original</a>
+          </div>
+          <div class="note">
+            <h3>What these pixels are</h3>
+            <p id="iNote"></p>
+          </div>
+        </section>
+
+        <!-- Adjust -->
+        <section class="pane" id="pane-adjust" role="tabpanel" aria-labelledby="tab-adjust" hidden>
+          <div class="presets" id="presets" role="group" aria-label="Presets"></div>
+
+          <h3>Levels <button class="link" id="autoBtn" type="button" title="Set the black and white points from the 0.5th and 99.8th percentile">Auto</button></h3>
+          <figure class="plot">
+            <canvas id="histCanvas" width="320" height="120" role="img" aria-label="Brightness histogram of the image"></canvas>
+            <figcaption><span>Pixels per brightness value: luminance (grey), R, G, B</span><label class="check"><input type="checkbox" id="histLog" checked> log scale</label></figcaption>
+          </figure>
+          <div class="slider"><label for="sBlack">Black point</label><input id="sBlack" type="range" min="0" max="254" step="1"><output for="sBlack"></output></div>
+          <div class="slider"><label for="sWhite">White point</label><input id="sWhite" type="range" min="1" max="255" step="1"><output for="sWhite"></output></div>
+
+          <h3>Stretch</h3>
+          <div class="field">
+            <label for="sStretch">Curve</label>
+            <select id="sStretch">
+              <option value="0">Linear</option>
+              <option value="1">Square root</option>
+              <option value="2">Logarithmic</option>
+              <option value="3">Asinh</option>
+              <option value="4">Histogram equalisation</option>
+            </select>
+          </div>
+          <p class="hint" id="stretchHint"></p>
+          <div class="slider"><label for="sGamma">Gamma</label><input id="sGamma" type="range" min="0.2" max="3" step="0.01"><output for="sGamma"></output></div>
+
+          <h3>Tone and colour</h3>
+          <div class="slider"><label for="sBright">Brightness</label><input id="sBright" type="range" min="-0.5" max="0.5" step="0.01"><output for="sBright"></output></div>
+          <div class="slider"><label for="sContrast">Contrast</label><input id="sContrast" type="range" min="0.2" max="3" step="0.01"><output for="sContrast"></output></div>
+          <div class="slider"><label for="sSat">Saturation</label><input id="sSat" type="range" min="0" max="3" step="0.01"><output for="sSat"></output></div>
+
+          <h3>Channel</h3>
+          <div class="seg full" id="channelSeg" role="group" aria-label="Channel">
+            <button type="button" data-ch="0" aria-pressed="true">RGB</button>
+            <button type="button" data-ch="1" aria-pressed="false">Red</button>
+            <button type="button" data-ch="2" aria-pressed="false">Green</button>
+            <button type="button" data-ch="3" aria-pressed="false">Blue</button>
+            <button type="button" data-ch="4" aria-pressed="false">Lum.</button>
+          </div>
+          <div class="field">
+            <label for="sMap">Colour map</label>
+            <select id="sMap"></select>
+          </div>
+          <canvas class="mapbar" id="mapBar" width="256" height="1" aria-hidden="true"></canvas>
+          <label class="check"><input type="checkbox" id="sInvert"> Invert (negative)</label>
+
+          <h3>Detail</h3>
+          <div class="slider"><label for="sSharpen">Sharpen</label><input id="sSharpen" type="range" min="0" max="3" step="0.05"><output for="sSharpen"></output></div>
+          <label class="check"><input type="checkbox" id="sEdge"> Edge map (Sobel gradient)</label>
+          <label class="check"><input type="checkbox" id="sSmooth" checked> Smooth pixels when magnified</label>
+
+          <div class="pane-actions"><button class="btn small" id="resetBtn" type="button">Reset all adjustments</button></div>
+        </section>
+
+        <!-- Analyse -->
+        <section class="pane" id="pane-analyse" role="tabpanel" aria-labelledby="tab-analyse" hidden>
+          <p class="hint" id="anaBasis"></p>
+
+          <h3>Region statistics</h3>
+          <p class="hint" id="regionHint">Pick the <b>Region</b> tool and drag a rectangle on the image, or measure what is on screen.</p>
+          <div class="row">
+            <button class="btn small" id="regionViewBtn" type="button">Measure current view</button>
+            <button class="btn small" id="regionClearBtn" type="button" hidden>Clear</button>
+          </div>
+          <div id="regionOut" hidden>
+            <p class="mono small" id="regionBox"></p>
+            <table class="stats" id="regionTable"></table>
+            <figure class="plot">
+              <canvas id="regionHist" width="320" height="110" role="img" aria-label="Histogram of the selected region"></canvas>
+              <figcaption><span>Histogram of the region</span></figcaption>
+            </figure>
+          </div>
+
+          <h3>Line profile</h3>
+          <p class="hint" id="profileHint">Pick the <b>Profile</b> tool and drag a line, for example across a star or a filament.</p>
+          <div id="profileOut" hidden>
+            <p class="mono small" id="profileInfo"></p>
+            <figure class="plot">
+              <canvas id="profileCanvas" width="320" height="140" role="img" aria-label="Brightness along the drawn line"></canvas>
+              <figcaption><span>Value along the line from A to B. Draw the line at least three times longer than the feature for a reliable width.</span></figcaption>
+            </figure>
+            <div class="row">
+              <button class="btn small" id="profileCsvBtn" type="button">Export CSV</button>
+              <button class="btn small" id="profileClearBtn" type="button">Clear</button>
+            </div>
+          </div>
+
+          <h3>Point-source detection</h3>
+          <p class="hint">Finds brightness peaks that stand out from their surroundings, inside the region (or the current view if no region is drawn). The threshold is how many times the local noise a peak must exceed: lower finds fainter stars and more false ones.</p>
+          <div class="slider"><label for="sSigma">Threshold</label><input id="sSigma" type="range" min="3" max="30" step="0.5" value="6"><output for="sSigma"></output></div>
+          <div class="row">
+            <button class="btn small primary" id="detectBtn" type="button">Detect sources</button>
+            <button class="btn small" id="detectClearBtn" type="button" hidden>Clear</button>
+            <button class="btn small" id="detectCsvBtn" type="button" hidden>Export CSV</button>
+          </div>
+          <div id="detectOut" hidden>
+            <dl class="kv tight" id="detectSummary"></dl>
+            <table class="stats click" id="detectTable"></table>
+            <p class="hint">Positions are centroids in image pixels. Peak is the height above the local background; flux is the sum within 1.5 × FWHM, per image pixel; both in 8-bit display units. FWHM comes from the area above half maximum. Saturated stars (255) have underestimated flux.</p>
+          </div>
+
+          <h3>Angular scale <span class="opt">optional</span></h3>
+          <div class="field">
+            <label for="sScale">Arcseconds per image pixel</label>
+            <input id="sScale" type="number" min="0" step="0.001" inputmode="decimal" placeholder="unknown">
+          </div>
+          <p class="hint">NASA does not publish a pixel scale for these press images, and mosaics are resampled. If you know it, enter it to get lengths and widths in arcseconds and a scale bar. Roman's detectors sample the sky at 0.11″ per pixel.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <noscript><p class="noscript">Roman Image Explorer needs JavaScript to load and analyse images.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

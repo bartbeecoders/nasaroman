@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nasaroman-web
+  namespace: nasaroman-web
+  labels:
+    app: nasaroman-web
+spec:
+  replicas: 1
+  # One pod owns the image cache: replace it rather than run two side by side.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: nasaroman-web
+  template:
+    metadata:
+      labels:
+        app: nasaroman-web
+    spec:
+      imagePullSecrets:
+        - name: acr-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: REGISTRY/nasaroman-web
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: DATA_DIR
+              value: /data
+            - name: SYNC_INTERVAL_MIN
+              value: "30"
+            - name: CACHE_MAX_MB
+              value: "2560"
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 25m
+              memory: 96Mi
+            limits:
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        # The cache is rebuilt from NASA after a restart; nothing here is precious.
+        - name: data
+          emptyDir:
+            sizeLimit: 4Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

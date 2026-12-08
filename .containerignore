@@ -1,0 +1,7 @@
+# Only what the image needs is let through.
+*
+!package.json
+!server/
+!server/**
+!public/
+!public/**

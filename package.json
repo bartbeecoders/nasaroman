@@ -1,0 +1,11 @@
+{
+  "name": "roman-image-explorer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browse, zoom, filter and analyse the latest images from NASA's Nancy Grace Roman Space Telescope.",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/server.js"
+  }
+}
