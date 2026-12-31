@@ -21,7 +21,8 @@ const SCIENCE_FIELDS = [
 const TARGETS = [
   ['Orion Nebula', /orion/i],
   ['Carina Nebula', /carina[- ]nebula|carina nebula complex|roman[ _-]carina/i],
-  ['Beta Carinae', /beta[- _]carina|coronagraph/i],
+  ['11 Ursae Minoris', /\b11[- _](?:ursae[- _]minoris|umi)\b/i],
+  ['Beta Carinae', /beta[- _]carina/i],
   ['Large Magellanic Cloud', /\blmc\b|magellanic/i],
   ['Fornax A', /fornax|ngc[ _-]?1316|ngc[ _-]?1317/i],
   ['Abell 3128', /abell|a3128|a3138/i],
@@ -85,7 +86,28 @@ async function getJson(url, timeoutMs = 30000) {
 // ---------------------------------------------------------------------------
 // science.nasa.gov
 
-function classifyScience(url, title) {
+// Some of the telescope's images are filed in the mission's general web-images/
+// folder, next to logos, portraits and artwork. The folder says nothing there, so
+// go by the text: published since first light, captioned as something an
+// instrument or the telescope recorded, and not titled as a graphic.
+const FIRST_LIGHT = '2026-12-01';
+const ROMAN = "(?:NASA['\u2019]s )?(?:the )?(?:Nancy Grace )?Roman";
+const RECORDED = [
+  // "seen ... inside NASA's Roman Coronagraph Instrument", not "image shows the Wide Field Instrument"
+  new RegExp(`\\b(?:seen|imaged|captured|observed|recorded|taken|image|view)\\b[^.]*\\b(?:by|from|with|using|inside) (?:the )?(?:${ROMAN}(?:['\u2019]s)? (?:Space Telescope['\u2019]s )?)?(?:Coronagraph|Wide Field) Instrument\\b`, 'i'),
+  new RegExp(`\\b(?:seen|image|view)\\b[^.]*\\b(?:by|from) ${ROMAN}\\b`, 'i'),
+  new RegExp(`\\b(?:imaged|captured|observed|recorded|taken)\\b[^.]*\\b(?:by|from|with|using) ${ROMAN}\\b`, 'i'),
+];
+const NOT_RECORDED = /infographic|illustration|artist|concept|simulat|render|logo|banner|certificate|poster|key art|screenshot|clean ?room|engineer|technician|portrait/i;
+
+function isWebImageObservation(url, title, caption, date) {
+  return /\/rst\/web-images\//.test(url)
+    && String(date || '') >= FIRST_LIGHT
+    && RECORDED.some((re) => re.test(caption))
+    && !NOT_RECORDED.test(`${title} ${caption}`);
+}
+
+function classifyScience(url, title, caption, date) {
   // Charts and montages are published next to the images they explain.
   const graphic = /\bplot\b|graphic|montage|diagram|infographic/i.test(title);
   // A file directly in first-images/ (not in a target's folder) is a promo montage.
@@ -93,6 +115,7 @@ function classifyScience(url, title) {
   if (/\/rst\/science\/first-images\//.test(url)) return graphic ? 'visualization' : 'observation';
   if (/\/rst\/releases\//.test(url)) return graphic ? 'visualization' : 'observation';
   if (/\/rst\/commissioning\//.test(url)) return 'commissioning';
+  if (!graphic && isWebImageObservation(url, title, caption, date)) return 'observation';
   if (/\/cds\/svs\//.test(url)) return 'visualization';
   if (/infographic|illustration|simulat|artist|diagram|lithograph/i.test(title)) return 'visualization';
   return 'mission';
@@ -134,11 +157,14 @@ function scienceItem(raw) {
   const haystack = `${title} ${caption} ${alt} ${url}`;
   if (!/roman|\/rst\//i.test(haystack)) return null;
 
-  let category = classifyScience(url, title);
+  let category = classifyScience(url, title, caption, raw.date_gmt);
   // An observation without a caption is a poster frame for a video or an article.
   if (category === 'observation' && /\/rst\/releases\//.test(url) && !caption && Math.max(width, height) <= 1920) {
     category = 'visualization';
   }
+
+  // The descriptive file and folder names used elsewhere are missing in web-images/.
+  const targetText = /\/rst\/web-images\//.test(url) ? `${title} ${path} ${caption}` : `${title} ${path}`;
 
   // The same asset has two addresses: /dynamicimage/assets/ resizes (and returns
   // a 1280 px default without parameters), /content/dam/ is the untouched file.
@@ -161,7 +187,7 @@ function scienceItem(raw) {
     bytes,
     mime: raw.mime_type,
     category,
-    target: category === 'observation' ? findTarget(`${title} ${path}`) : null,
+    target: category === 'observation' ? findTarget(targetText) : null,
     page: raw.link || null,
     original,
     // Never ask the resizer for more pixels than exist: it would upscale.
